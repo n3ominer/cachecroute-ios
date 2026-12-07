@@ -4,39 +4,45 @@ import Observation
 /// Décide de l'écran de départ. **Seul endroit** qui porte cette décision.
 ///
 /// PÉDAGO :
-///  - `@Observable` : `startDestination` est une propriété CALCULÉE qui lit l'état du store. Comme
-///    le store est lui-même `@Observable`, toute vue qui lit `startDestination` se recompose quand
-///    `hasSeenOnboarding` change. C'est l'équivalent iOS du `combine(...).stateIn(...)` d'Android :
-///    on fusionne des sources d'état réactives, ici une seule (l'onboarding). On en ajoutera.
+///  - `startDestination` est CALCULÉE à partir de plusieurs sources observables (onboarding +
+///    session). C'est l'équivalent iOS du `combine(onboarding, session)` d'Android : quand l'une
+///    d'elles change (connexion, déconnexion), la propriété se recalcule et l'UI se recompose.
+///  - On ajoutera la maison en séance 2 (troisième source).
 ///
-/// Tableau de vérité (version séance 1·A) :
-///   pas prêt                 → .loading (écran de lancement)
-///   onboarding non vu        → .onboarding
-///   onboarding vu            → .home
+/// Tableau de vérité (version séance 1) :
+///   pas prêt ou splash encore affiché      → .loading
+///   onboarding non vu                     → .onboarding
+///   vu + non connecté                     → .auth
+///   vu + connecté                         → .home
 @Observable
 @MainActor
 final class RootModel {
-    @ObservationIgnored private let onboardingStore: OnboardingStore
-    
-    // TODO: Ajouter un constante pour stocker la ref vers le service (repository) d'auth
-    // TODO: Gerer un temps de  4 secondes de splashscreen + mise à jour de l'état une fois le temps passé
+    private static let minimumSplashDurationNanoseconds: UInt64 = 4_000_000_000
 
-    init(onboardingStore: OnboardingStore /* TODO: Ajout de l'AuthService */) {
+    @ObservationIgnored private let onboardingStore: OnboardingStore
+    @ObservationIgnored private let authService: AuthService
+
+    private(set) var hasFinishedSplashDelay = false
+
+    init(onboardingStore: OnboardingStore, authService: AuthService) {
         self.onboardingStore = onboardingStore
-        // TODO: Instancier le service
-        
-        // TODO: Ajouter une Task, pour emuler 4 sec de traitement pour laisser le splash screen apparaitre
+        self.authService = authService
+
+        // UserDefaults est lu de façon synchrone : garde le splash visible au moins une seconde.
+        // Task.sleep suspend cette tâche sans bloquer le thread principal.
+        Task {
+            try? await Task.sleep(nanoseconds: RootModel.minimumSplashDurationNanoseconds)
+            hasFinishedSplashDelay = true
+        }
     }
 
     var startDestination: StartDestination {
-        // TODO: Ajouter dans le guard la prise en compte du temps d'attente
-        guard onboardingStore.isReady else { return .loading }
-        // TODO: Gérer les différent cas de routing vers .onboarding et .auth
-        return onboardingStore.hasSeenOnboarding ? .home : .onboarding
-        // TODO: Si aucune des routes precedente n'est routable, rediriger vers .home
+        guard onboardingStore.isReady, hasFinishedSplashDelay else { return .loading }
+        if !onboardingStore.hasSeenOnboarding { return .onboarding }
+        if authService.currentUser == nil { return .auth }
+        return .home
     }
 
-    /// Appelé quand l'utilisateur termine (ou passe) l'onboarding.
     func markOnboardingSeen() {
         onboardingStore.markSeen()
     }

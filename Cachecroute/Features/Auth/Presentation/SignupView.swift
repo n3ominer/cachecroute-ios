@@ -1,10 +1,3 @@
-//
-//  SignupScreen.swift
-//  Cachecroute
-//
-//  Created by Gambitto on 12/11/2026.
-//
-
 import SwiftUI
 
 /// Écran d'Inscription. Mêmes zones que la Connexion, 4 champs. Même `AuthViewModel` (instance propre).

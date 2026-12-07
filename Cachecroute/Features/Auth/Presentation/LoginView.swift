@@ -1,12 +1,4 @@
-//
-//  LoginScreen.swift
-//  Cachecroute
-//
-//  Created by Gambitto on 12/11/2026.
-//
-
 import SwiftUI
-
 
 /// Écran de Connexion. Les 5 états (vide / rempli / erreur de champ / erreur globale / chargement)
 /// sont produits par le MÊME `AuthViewModel`.
@@ -15,23 +7,20 @@ import SwiftUI
 /// ViewModel met à jour la session via le service ; `RootModel` voit `currentUser` changer et
 /// remplace toute la branche `.auth` par l'accueil — navigation pilotée par l'état.
 struct LoginView: View {
-    // Injecter la dépendance vers le service (repository)
     let authService: AuthService
     let onNavigateToSignup: () -> Void
-    
-    // Observer le viewmodel
     @State private var vm: AuthViewModel
 
     init(authService: AuthService, onNavigateToSignup: @escaping () -> Void) {
         self.authService = authService
         self.onNavigateToSignup = onNavigateToSignup
-        // Instancier le VM
         _vm = State(initialValue: AuthViewModel(authService: authService))
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                AuthHeaderView()
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     Text("Content de vous revoir")
                         .font(.ccHeadlineLarge)
@@ -78,3 +67,6 @@ struct LoginView: View {
     }
 }
 
+#Preview("Connexion") {
+    LoginView(authService: FakeAuthService(), onNavigateToSignup: {})
+}
