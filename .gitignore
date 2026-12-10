@@ -18,3 +18,6 @@ Pods/
 
 # Secrets Firebase (ne jamais commiter)
 GoogleService-Info.plist
+
+# Corrigé du TP Maison (ne jamais commiter : les étudiants travaillent sur le squelette)
+TP-Maison/CORRIGE/
