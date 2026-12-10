@@ -36,6 +36,11 @@ struct OnboardingStoreTests {
     }
 }
 
+/// Tableau de vérité du `RootModel`.
+///
+/// PÉDAGO — `splashDuration: .zero` : la durée du splash est une DÉPENDANCE, donc on l'injecte.
+/// En production elle vaut 4 s (le temps de voir la marque) ; dans un test on ne veut pas attendre
+/// 4 s par cas. Sans cette injection, ces tests liraient `.loading` et échoueraient tous.
 @MainActor
 struct RootModelTests {
     private func loggedInService() async -> FakeAuthService {
@@ -44,31 +49,38 @@ struct RootModelTests {
         return service
     }
 
-    /// S1-02 — tableau de vérité du `RootModel` (onboarding + session).
+    private func model(seen: Bool, ready: Bool = true, auth: AuthService) -> RootModel {
+        RootModel(
+            onboardingStore: FakeOnboardingStore(seen: seen, ready: ready),
+            authService: auth,
+            houseRepository: InMemoryHouseRepository(),
+            splashDuration: .zero
+        )
+    }
+
+    /// S1-02 — onboarding + session.
     @Test func onboardingNonVuDemarreSurOnboarding() {
-        let model = RootModel(onboardingStore: FakeOnboardingStore(seen: false), authService: FakeAuthService())
-        #expect(model.startDestination == .onboarding)
+        #expect(model(seen: false, auth: FakeAuthService()).startDestination == .onboarding)
     }
 
     @Test func vuMaisDeconnecteDemarreSurAuth() {
-        let model = RootModel(onboardingStore: FakeOnboardingStore(seen: true), authService: FakeAuthService())
-        #expect(model.startDestination == .auth)
+        #expect(model(seen: true, auth: FakeAuthService()).startDestination == .auth)
     }
 
-    @Test func vuEtConnecteDemarreSurHome() async {
-        let model = RootModel(onboardingStore: FakeOnboardingStore(seen: true), authService: await loggedInService())
-        #expect(model.startDestination == .home)
+    /// Connecté sans maison → écran de choix. Vrai AVANT le TP (la destination est forcée dans
+    /// `RootModel`) et toujours vrai APRÈS (un `InMemoryHouseRepository` neuf n'a pas de maison
+    /// courante). Le cas « connecté AVEC maison → .home » est dans `HouseTests.swift`.
+    @Test func connecteSansMaisonDemarreSurHouse() async {
+        #expect(model(seen: true, auth: await loggedInService()).startDestination == .house)
     }
 
     @Test func pasPretResteSurLoading() {
-        let model = RootModel(onboardingStore: FakeOnboardingStore(seen: true, ready: false), authService: FakeAuthService())
-        #expect(model.startDestination == .loading)
+        #expect(model(seen: true, ready: false, auth: FakeAuthService()).startDestination == .loading)
     }
 
     @Test func markOnboardingSeenPuisNonConnecteDonneAuth() {
-        let store = FakeOnboardingStore(seen: false)
-        let model = RootModel(onboardingStore: store, authService: FakeAuthService())
-        model.markOnboardingSeen()
-        #expect(model.startDestination == .auth)
+        let m = model(seen: false, auth: FakeAuthService())
+        m.markOnboardingSeen()
+        #expect(m.startDestination == .auth)
     }
 }
